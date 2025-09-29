@@ -1,0 +1,16 @@
+[package]
+name = "bitcoin-rpc-conversions"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nervana21/bitcoin-rpc-conversions"
+description = "Type conversions for Bitcoin Core's JSON-RPC interface"
+keywords = ["bitcoin", "rpc", "types", "codegen", "fuzzing"]
+categories = ["cryptography", "data-structures", "api-bindings"]
+readme = "README.md"
+
+[dependencies]
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.144"
+bitcoin = { version = "0.32", features = ["serde"] }
+bitcoin-rpc-types = "0.1.2"
