@@ -190,20 +190,9 @@ impl TypeRegistry {
         // Always use the first name - no special handling for unnamed fields in arguments
         let field = &arg.names[0];
 
-        // Field-name override: ensure hash_or_height always maps to the union type
-        if normalize(field) == normalize("hash_or_height") {
-            return ("HashOrHeight", !arg.required);
-        }
-
-        // Handle specific union types with proper type safety
         if let Some(type_str) = &arg.type_str {
-            // Check for hash_or_height specifically
             if type_str.iter().any(|s| s.contains("hash_or_height")) {
                 return ("HashOrHeight", !arg.required);
-            }
-            // Fallback for other union types that can't be properly typed
-            if type_str.iter().any(|s| s.contains("string or numeric")) {
-                return ("serde_json::Value", !arg.required);
             }
         }
 
