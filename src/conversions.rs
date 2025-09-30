@@ -667,3 +667,341 @@ const CATEGORY_RULES: &[CategoryRule] = &[
         exact: false,
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_to_rust_type() {
+        assert_eq!(BitcoinRpcType::String.to_rust_type(), "String");
+        assert_eq!(BitcoinRpcType::Boolean.to_rust_type(), "bool");
+        assert_eq!(BitcoinRpcType::Null.to_rust_type(), "()");
+        assert_eq!(BitcoinRpcType::BitcoinTxid.to_rust_type(), "bitcoin::Txid");
+        assert_eq!(BitcoinRpcType::BitcoinBlockHash.to_rust_type(), "bitcoin::BlockHash");
+        assert_eq!(BitcoinRpcType::BitcoinAmount.to_rust_type(), "bitcoin::Amount");
+        assert_eq!(BitcoinRpcType::BitcoinAddress.to_rust_type(), "bitcoin::Address");
+        assert_eq!(BitcoinRpcType::HashOrHeight.to_rust_type(), "HashOrHeight");
+        assert_eq!(BitcoinRpcType::Port.to_rust_type(), "u16");
+        assert_eq!(BitcoinRpcType::SmallInteger.to_rust_type(), "u32");
+        assert_eq!(BitcoinRpcType::LargeInteger.to_rust_type(), "u64");
+        assert_eq!(BitcoinRpcType::Float.to_rust_type(), "f64");
+        assert_eq!(BitcoinRpcType::TxidArray.to_rust_type(), "Vec<bitcoin::Txid>");
+        assert_eq!(BitcoinRpcType::StringArray.to_rust_type(), "Vec<String>");
+        assert_eq!(BitcoinRpcType::GenericArray.to_rust_type(), "Vec<serde_json::Value>");
+        assert_eq!(
+            BitcoinRpcType::BitcoinObject.to_rust_type(),
+            "serde_json::Map<String, serde_json::Value>"
+        );
+        assert_eq!(BitcoinRpcType::GenericObject.to_rust_type(), "serde_json::Value");
+        assert_eq!(BitcoinRpcType::Dummy.to_rust_type(), "String");
+        assert_eq!(BitcoinRpcType::Unknown.to_rust_type(), "serde_json::Value");
+    }
+
+    #[test]
+    fn test_is_optional_by_default() {
+        assert!(!BitcoinRpcType::String.is_optional_by_default());
+        assert!(BitcoinRpcType::Dummy.is_optional_by_default());
+    }
+
+    #[test]
+    fn test_bitcoin_amount_deserializer_attribute() {
+        let attr = BitcoinRpcType::BitcoinAmount.bitcoin_amount_deserializer_attribute();
+        assert!(attr.is_some());
+        assert!(attr.unwrap().contains("amount_from_btc_float"));
+        assert!(BitcoinRpcType::Float.bitcoin_amount_deserializer_attribute().is_none());
+    }
+
+    #[test]
+    fn test_description() {
+        assert_eq!(BitcoinRpcType::String.description(), "Generic string values");
+        assert_eq!(BitcoinRpcType::Boolean.description(), "Boolean true/false values");
+        assert_eq!(BitcoinRpcType::Null.description(), "Null/empty values");
+        assert!(BitcoinRpcType::BitcoinTxid.description().contains("transaction"));
+        assert!(BitcoinRpcType::BitcoinBlockHash.description().contains("block hash"));
+        assert!(BitcoinRpcType::BitcoinAmount.description().contains("satoshis"));
+        assert!(BitcoinRpcType::BitcoinAddress.description().contains("addresses"));
+        assert!(BitcoinRpcType::HashOrHeight.description().contains("block hash or block height"));
+        assert!(BitcoinRpcType::Port.description().contains("Network port numbers"));
+        assert!(BitcoinRpcType::SmallInteger.description().contains("u32"));
+        assert!(BitcoinRpcType::LargeInteger.description().contains("u64"));
+        assert!(BitcoinRpcType::Float.description().contains("Floating-point values"));
+        assert!(BitcoinRpcType::TxidArray.description().contains("transaction IDs"));
+        assert!(BitcoinRpcType::StringArray.description().contains("strings"));
+        assert!(BitcoinRpcType::GenericArray.description().contains("dynamic content"));
+        assert!(BitcoinRpcType::BitcoinObject.description().contains("Bitcoin objects"));
+        assert!(BitcoinRpcType::GenericObject.description().contains("JSON objects"));
+        assert!(BitcoinRpcType::Dummy.description().contains("dummy fields"));
+        assert!(BitcoinRpcType::Unknown.description().contains("Unknown"));
+    }
+
+    #[test]
+    fn test_categorize() {
+        // Test all basic types
+        assert_eq!(TypeRegistry::categorize("string", "anything"), BitcoinRpcType::String);
+        assert_eq!(TypeRegistry::categorize("boolean", "anything"), BitcoinRpcType::Boolean);
+        assert_eq!(TypeRegistry::categorize("null", "anything"), BitcoinRpcType::Null);
+
+        // Test Bitcoin-specific string types
+        assert_eq!(TypeRegistry::categorize("string", "txid"), BitcoinRpcType::BitcoinTxid);
+        assert_eq!(
+            TypeRegistry::categorize("string", "blockhash"),
+            BitcoinRpcType::BitcoinBlockHash
+        );
+
+        // Test hash_or_height patterns
+        assert_eq!(
+            TypeRegistry::categorize("string", "hash_or_height"),
+            BitcoinRpcType::HashOrHeight
+        );
+        assert_eq!(
+            TypeRegistry::categorize("number", "hash_or_height"),
+            BitcoinRpcType::HashOrHeight
+        );
+        assert_eq!(TypeRegistry::categorize("*", "hash_or_height"), BitcoinRpcType::HashOrHeight);
+
+        // Test amount types
+        assert_eq!(TypeRegistry::categorize("number", "amount"), BitcoinRpcType::BitcoinAmount);
+        assert_eq!(TypeRegistry::categorize("number", "balance"), BitcoinRpcType::BitcoinAmount);
+
+        // Test amount type with special patterns
+        assert_eq!(TypeRegistry::categorize("amount", "balance"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("amount", "fee_rate"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("amount", "relayfee"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("amount", "maxburnamount"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("amount", "incrementalfee"), BitcoinRpcType::Float);
+        assert_eq!(
+            TypeRegistry::categorize("amount", "incrementalrelayfee"),
+            BitcoinRpcType::Float
+        );
+        assert_eq!(TypeRegistry::categorize("amount", "estimated_feerate"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("amount", "maxfeerate"), BitcoinRpcType::Float);
+
+        // Test fallback amount type
+        assert_eq!(
+            TypeRegistry::categorize("amount", "anything_else"),
+            BitcoinRpcType::BitcoinAmount
+        );
+
+        // Test fee and rate patterns
+        assert_eq!(TypeRegistry::categorize("number", "fee"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "rate"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "feerate"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "maxfeerate"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "maxburnamount"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "relayfee"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "incrementalfee"), BitcoinRpcType::Float);
+        assert_eq!(
+            TypeRegistry::categorize("number", "incrementalrelayfee"),
+            BitcoinRpcType::Float
+        );
+        assert_eq!(TypeRegistry::categorize("number", "difficulty"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "probability"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "percentage"), BitcoinRpcType::Float);
+        assert_eq!(TypeRegistry::categorize("number", "fee_rate"), BitcoinRpcType::Float);
+        assert_eq!(
+            TypeRegistry::categorize("number", "verificationprogress"),
+            BitcoinRpcType::Float
+        );
+
+        // Test port numbers
+        assert_eq!(TypeRegistry::categorize("number", "port"), BitcoinRpcType::Port);
+
+        // Test small integers
+        assert_eq!(TypeRegistry::categorize("number", "nrequired"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "minconf"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "maxconf"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "locktime"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "version"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "verbosity"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "checklevel"), BitcoinRpcType::SmallInteger);
+        assert_eq!(TypeRegistry::categorize("number", "n"), BitcoinRpcType::SmallInteger);
+
+        // Test large integers
+        assert_eq!(TypeRegistry::categorize("number", "blocks"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "nblocks"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "maxtries"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "height"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "count"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "index"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "size"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "time"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "conf_target"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "skip"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "nodeid"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "peer_id"), BitcoinRpcType::LargeInteger);
+        assert_eq!(TypeRegistry::categorize("number", "wait"), BitcoinRpcType::LargeInteger);
+
+        // Test hex types
+        assert_eq!(TypeRegistry::categorize("hex", "txid"), BitcoinRpcType::BitcoinTxid);
+        assert_eq!(TypeRegistry::categorize("hex", "blockhash"), BitcoinRpcType::BitcoinBlockHash);
+        assert_eq!(TypeRegistry::categorize("hex", "anything"), BitcoinRpcType::String);
+
+        // Test array types
+        assert_eq!(TypeRegistry::categorize("array", "keys"), BitcoinRpcType::StringArray);
+        assert_eq!(TypeRegistry::categorize("array", "addresses"), BitcoinRpcType::StringArray);
+        assert_eq!(TypeRegistry::categorize("array", "wallets"), BitcoinRpcType::StringArray);
+        assert_eq!(TypeRegistry::categorize("array", "stats"), BitcoinRpcType::StringArray);
+        assert_eq!(TypeRegistry::categorize("array", "txids"), BitcoinRpcType::TxidArray);
+        assert_eq!(TypeRegistry::categorize("array", "anything"), BitcoinRpcType::GenericArray);
+
+        // Tie-break: both "stats" and "txids" have equal pattern length (5)
+        // StringArray is more general and safer than TxidArray so when field
+        // names are ambiguous, default to the more permissive, StringArray type
+        assert_eq!(TypeRegistry::categorize("array", "statstxids"), BitcoinRpcType::StringArray);
+
+        // Test object types
+        assert_eq!(TypeRegistry::categorize("object", "options"), BitcoinRpcType::GenericObject);
+        assert_eq!(
+            TypeRegistry::categorize("object", "query_options"),
+            BitcoinRpcType::GenericObject
+        );
+        assert_eq!(TypeRegistry::categorize("object", "anything"), BitcoinRpcType::GenericObject);
+
+        // Test dummy fields
+        assert_eq!(TypeRegistry::categorize("string", "dummy"), BitcoinRpcType::Dummy);
+        assert_eq!(TypeRegistry::categorize("number", "dummy"), BitcoinRpcType::Dummy);
+
+        // Test fallback for unknown types
+        assert_eq!(TypeRegistry::categorize("unknown", "anything"), BitcoinRpcType::Unknown);
+        assert_eq!(TypeRegistry::categorize("*", "anything"), BitcoinRpcType::Unknown);
+    }
+
+    #[test]
+    fn test_categorize_argument() {
+        let arg = BtcArgument {
+            type_: "string".to_string(),
+            names: vec!["txid".to_string()],
+            required: true,
+            type_str: None,
+            description: String::new(),
+            oneline_description: String::new(),
+            also_positional: false,
+            hidden: false,
+        };
+        assert_eq!(TypeRegistry::categorize_argument(&arg), BitcoinRpcType::BitcoinTxid);
+    }
+
+    #[test]
+    fn test_categorize_result() {
+        // Uses description when key_name is empty
+        let res = BtcResult {
+            type_: "number".to_string(),
+            key_name: String::new(),
+            description: "height".to_string(),
+            required: true,
+            optional: false,
+            skip_type_check: false,
+            condition: String::new(),
+            inner: vec![],
+        };
+        assert_eq!(TypeRegistry::categorize_result(&res), BitcoinRpcType::LargeInteger);
+    }
+
+    #[test]
+    fn test_map() {
+        let (ty, opt) = TypeRegistry::map("number", "maxburnamount");
+        assert_eq!(ty, "f64");
+        assert!(!opt);
+    }
+
+    #[test]
+    fn test_map_argument_type() {
+        // Special case: type_str containing "hash_or_height"
+        let arg = BtcArgument {
+            type_: "string".to_string(),
+            names: vec!["hash_or_height".to_string()],
+            required: false,
+            type_str: Some(vec!["hash_or_height".to_string()]),
+            description: String::new(),
+            oneline_description: String::new(),
+            also_positional: false,
+            hidden: false,
+        };
+        let (ty, opt) = TypeRegistry::map_argument_type(&arg);
+        assert_eq!(ty, "HashOrHeight");
+        assert!(opt);
+
+        // Fallback path without special type_str
+        let arg2 = BtcArgument {
+            type_: "number".to_string(),
+            names: vec!["nrequired".to_string()],
+            required: true,
+            type_str: None,
+            description: String::new(),
+            oneline_description: String::new(),
+            also_positional: false,
+            hidden: false,
+        };
+        let (ty2, opt2) = TypeRegistry::map_argument_type(&arg2);
+        assert_eq!(ty2, "u32");
+        assert!(!opt2);
+
+        // When required is false and category is not optional-by-default, optional should be true
+        let arg3 = BtcArgument {
+            type_: "number".to_string(),
+            names: vec!["nrequired".to_string()],
+            required: false,
+            type_str: None,
+            description: String::new(),
+            oneline_description: String::new(),
+            also_positional: false,
+            hidden: false,
+        };
+        let (_ty3, opt3) = TypeRegistry::map_argument_type(&arg3);
+        assert!(opt3);
+    }
+
+    #[test]
+    fn test_map_result_type() {
+        // Special case: all result fields of type "amount" are f64
+        let res_amount = BtcResult {
+            type_: "amount".to_string(),
+            key_name: "balance".to_string(),
+            description: "balance".to_string(),
+            required: false,
+            optional: true,
+            skip_type_check: false,
+            condition: String::new(),
+            inner: vec![],
+        };
+        let (ty_a, opt_a) = TypeRegistry::map_result_type(&res_amount);
+        assert_eq!(ty_a, "f64");
+        assert!(opt_a);
+
+        // General mapping + required handling
+        let res = BtcResult {
+            type_: "number".to_string(),
+            key_name: "nrequired".to_string(),
+            description: "nrequired".to_string(),
+            required: true,
+            optional: false,
+            skip_type_check: false,
+            condition: String::new(),
+            inner: vec![],
+        };
+        let (ty, opt) = TypeRegistry::map_result_type(&res);
+        assert_eq!(ty, "u32");
+        assert!(!opt);
+
+        // When required is false and category is not optional-by-default, optional should be true
+        let res2 = BtcResult {
+            type_: "number".to_string(),
+            key_name: "nrequired".to_string(),
+            description: "nrequired".to_string(),
+            required: false,
+            optional: false,
+            skip_type_check: false,
+            condition: String::new(),
+            inner: vec![],
+        };
+        let (_ty2, opt2) = TypeRegistry::map_result_type(&res2);
+        assert!(opt2);
+    }
+
+    #[test]
+    fn test_normalize() {
+        assert_eq!(normalize(" Fee-Rate _ X"), "feeratex");
+        assert_eq!(normalize("Hash_Or_Height"), "hashorheight");
+    }
+}
