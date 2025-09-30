@@ -167,23 +167,22 @@ impl TypeRegistry {
         best_match
     }
 
+    /// Categorizes the BtcArgument type
+    pub fn categorize_argument(arg: &BtcArgument) -> BitcoinRpcType {
+        Self::categorize(&arg.type_, &arg.names[0])
+    }
+
+    /// Categorizes the BtcResult type
+    pub fn categorize_result(result: &BtcResult) -> BitcoinRpcType {
+        // Use description as fallback when key_name is empty
+        let name = if result.key_name.is_empty() { &result.description } else { &result.key_name };
+        Self::categorize(&result.type_, name)
+    }
+
     /// Core mapper that returns the Rust type and whether the field is optional
     fn map(rpc_type: &str, field: &str) -> (&'static str, bool) {
         let category = Self::categorize(rpc_type, field);
         (category.to_rust_type(), category.is_optional_by_default())
-    }
-
-    /// Maps the BtcResult type to the Rust type and whether the field is optional
-    pub fn map_result_type(result: &BtcResult) -> (&'static str, bool) {
-        // Special case: ALL result fields of "amount" type should be Float
-        if result.type_ == "amount" {
-            return ("f64", !result.required);
-        }
-
-        // Use description as fallback when key_name is empty
-        let name = if result.key_name.is_empty() { &result.description } else { &result.key_name };
-        let (ty, is_opt) = Self::map(&result.type_, name);
-        (ty, is_opt || !result.required)
     }
 
     /// Maps the BtcArgument type to the Rust type and whether the field is optional
@@ -212,16 +211,17 @@ impl TypeRegistry {
         (ty, is_opt || !arg.required)
     }
 
-    /// Categorizes the BtcArgument type
-    pub fn categorize_argument(arg: &BtcArgument) -> BitcoinRpcType {
-        Self::categorize(&arg.type_, &arg.names[0])
-    }
+    /// Maps the BtcResult type to the Rust type and whether the field is optional
+    pub fn map_result_type(result: &BtcResult) -> (&'static str, bool) {
+        // Special case: ALL result fields of "amount" type should be Float
+        if result.type_ == "amount" {
+            return ("f64", !result.required);
+        }
 
-    /// Categorizes the BtcResult type
-    pub fn categorize_result(result: &BtcResult) -> BitcoinRpcType {
         // Use description as fallback when key_name is empty
         let name = if result.key_name.is_empty() { &result.description } else { &result.key_name };
-        Self::categorize(&result.type_, name)
+        let (ty, is_opt) = Self::map(&result.type_, name);
+        (ty, is_opt || !result.required)
     }
 }
 
