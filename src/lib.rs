@@ -6,10 +6,8 @@
 //!
 //! ## Features
 //!
-//! - **Type Categorization**: Automatically categorizes RPC types based on field names and types
-//! - **Bitcoin-Specific Types**: Special handling for Bitcoin transaction IDs, block hashes, amounts, and addresses
-//! - **Flexible Mapping**: Supports union types, optional fields, and dynamic content
-//! - **Union Helper**: `HashOrHeight` for params that accept either a block hash or a block height
+//! - Categorizes Bitcoin Core JSON-RPCs into Rust types
+//! - Maps Bitcoin-specific types to rust-bitcoin primitives (`bitcoin::Txid`, `bitcoin::BlockHash`, `bitcoin::Amount`, `bitcoin::Address`)
 //!
 //! ## Usage
 //!
